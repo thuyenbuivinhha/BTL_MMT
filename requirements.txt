@@ -1,4 +1,0 @@
-cryptography
-pytest
-# netmiko
-# PyYAML
