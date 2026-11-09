@@ -159,18 +159,26 @@ class Response():
         print("[Response] Processing main_type={} sub_type={}".format(main_type,sub_type))
         if main_type == 'text':
             self.headers['Content-Type']='text/{}'.format(sub_type)
-            if sub_type == 'plain' or sub_type == 'css':
+            if sub_type == 'plain':
                 base_dir = BASE_DIR+"static/"
             elif sub_type == 'html':
-                base_dir = BASE_DIR+"www/"
+                base_dir = BASE_DIR + "static/html/"
+            elif sub_type == 'css':
+                base_dir = BASE_DIR + "static/css/"
             else:
                 handle_text_other(sub_type)
         elif main_type == 'image':
-            base_dir = BASE_DIR+"static/"
+            base_dir = BASE_DIR + "static/images/"
             self.headers['Content-Type']='image/{}'.format(sub_type)
         elif main_type == 'application':
             base_dir = BASE_DIR+"apps/"
             self.headers['Content-Type']='application/{}'.format(sub_type)
+        elif main_type == 'application':
+            if sub_type == 'javascript':
+                base_dir = BASE_DIR + "static/js/"
+            else:
+                base_dir = BASE_DIR + "apps/"
+            self.headers['Content-Type'] = 'application/{}'.format(sub_type)
         #
         #  TODO: process other mime_type
         #        application/xml       
