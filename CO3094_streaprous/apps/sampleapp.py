@@ -25,8 +25,12 @@ import importlib.util
 import json
 
 from   daemon import StreapRous
+from threading import Lock
 
 app = StreapRous()
+
+messages = []
+messages_lock = Lock()
 
 @app.route('/login', methods=['POST'])
 def login(headers="guest", body="anonymous"):
@@ -80,6 +84,29 @@ async def hello(headers, body):
     # Convert to JSON string
     json_str = json.dumps(data)
     return (json_str.encode("utf-8"))
+
+@app.route('/api/send', methods=['POST'])
+def send_message(headers, body):
+    data = json.loads(body)
+    with messages_lock:
+        messages.append({
+            "sender": data["sender"],
+            "text": data["text"]
+        })
+
+    return json.dumps({
+        "status": "success"
+    }).encode("utf-8")
+
+
+@app.route('/api/messages', methods=['GET'])
+def get_messages(headers, body):
+    with messages_lock:
+        data = list(messages)
+
+    return json.dumps({
+        "messages": data
+    }).encode("utf-8")
 
 def create_sampleapp(ip, port):
     # Prepare and launch the RESTful application
