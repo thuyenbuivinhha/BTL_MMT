@@ -200,6 +200,7 @@ def run_proxy(ip, port, routes):
             #        using multi-thread programming with the
             #        provided handle_client routine
             #
+            # Tâm: khởi động thread để kết nối
             thread = threading.Thread(target=handle_client, args=(ip, port, conn, addr, routes))
             thread.start()
     except socket.error as e:
