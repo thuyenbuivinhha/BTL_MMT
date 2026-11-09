@@ -11,7 +11,6 @@ python start_backend 192.168.56.x 9000
 
 ```bash
 python start_proxy 192.168.56.x 9000 
-# Tâm: đổi ip máy, port ko chạy chung port với be
 ```
 
 ## Run http webapp StreapRous
