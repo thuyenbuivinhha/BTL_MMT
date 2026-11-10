@@ -166,8 +166,8 @@ class Response():
                 base_dir = BASE_DIR + "static/html/"
             elif sub_type == 'css':
                 base_dir = BASE_DIR + "static/css/"
-            else:
-                handle_text_other(sub_type)
+            # else:
+            #     handle_text_other(sub_type)
         elif main_type == 'image':
             base_dir = BASE_DIR + "static/images/"
             self.headers['Content-Type']='image/{}'.format(sub_type)

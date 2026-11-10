@@ -8,9 +8,20 @@
 
     <body>
         <h1>ĐĂNG NHẬP</h1>
-        <input type="text" placeholder="Tên đăng nhập">
-        <input type="password" placeholder="Mật khẩu">
-        <button onclick="window.location.href='chat.html'">Đăng nhập</button>
+        <input type="text" id="username" placeholder="Tên đăng nhập">
+        <input type="password" id="password" placeholder="Mật khẩu">
+        <button id="loginBtn">Đăng nhập</button>
         <button class="back" onclick="window.location.href='index.html'">Trở lại</button>
+
+        <script>
+            document.getElementById("loginBtn").addEventListener("click", () => {
+                const username = document.getElementById("username").value.trim();
+
+                sessionStorage.setItem("username", username);
+                window.location.href = "chat.html";
+            });
+        </script>
     </body>
+
+    
 </html>
