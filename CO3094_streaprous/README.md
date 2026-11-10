@@ -4,7 +4,7 @@ Webapp Routing Framework with streaming-based socket HTTP server for HCMC Univer
 
 ## Run http server backend - must be sudo Linux due to the socket raw capture
 ```bash
-# Tâm: đổi ip mạng, port ko chạy chung port với be
+# Tâm: đổi ip mạng
 # Đổi cả proxy.conf theo ip mạng
 python start_backend 192.168.56.x 9000
 ```
@@ -12,6 +12,7 @@ python start_backend 192.168.56.x 9000
 ## Run http server proxy - must be sudo Linux due to the socket raw 
 
 ```bash
+# Tâm: port ko chạy chung port proxy với be
 python start_proxy --server-ip 192.168.56.x --server-port 9000 
 ```
 

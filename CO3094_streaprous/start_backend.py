@@ -31,13 +31,7 @@ import subprocess
 from daemon import create_backend
 
 import json
-messages = []
-routes = {
-    ("POST", "/api/send"): lambda headers=None, body=None: (
-        messages.append(json.loads(body)), {"ok": True}
-    )[1],
-    ("GET", "/api/messages"): lambda headers=None, body=None: {"messages": list(messages)},
-}
+
 
 # Default port number used if none is specified via command-line arguments.
 PORT = 9000
@@ -187,6 +181,11 @@ def main(ip, port, interface=None):
     
     # Start the backend
     # create_backend(ip, port, {}, interface)
+    messages = []
+    routes = {
+        ("POST", "/api/send"): lambda headers=None, body=None: (messages.append(json.loads(body)), {"ok": True})[1],
+        ("GET", "/api/messages"): lambda headers=None, body=None: {"messages": list(messages)},
+    }
     create_backend(ip, port, routes, interface)
 
     
