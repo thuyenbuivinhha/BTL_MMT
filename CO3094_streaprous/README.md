@@ -12,7 +12,7 @@ python start_backend 192.168.56.x 9000
 ## Run http server proxy - must be sudo Linux due to the socket raw 
 
 ```bash
-python start_proxy 192.168.56.x 9000 
+python start_proxy --server-ip 192.168.56.x --server-port 9000 
 ```
 
 ## Run http webapp StreapRous

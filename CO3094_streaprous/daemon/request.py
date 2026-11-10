@@ -81,7 +81,7 @@ class Request():
             if path == '/':
                 path = '/index.html'
         except Exception:
-            return None, None
+            return None, None, None
 
         return method, path, version
              
@@ -121,7 +121,11 @@ class Request():
         # self._raw_headers = ... 
         # self._raw_body =...
         # self.headers = ...
-        
+
+        if self.method is None:
+            self.headers = {}
+            self.body = ""
+            return
         self._raw_headers, self._raw_body = self.fetch_headers_body(request)
         self.headers = self.prepare_headers(self._raw_headers)
         self.body = self._raw_body
@@ -134,15 +138,20 @@ class Request():
         # TODO manage the webapp hook in this mounting point
         #
         
-        if not routes == {}:
+        # if not routes == {}:
+        if routes:
             self.routes = routes
-            print("[Request] Routing METHOD {} path {}".format(self.method, self.path))
-            self.hook = routes.get((self.method, self.path))
-            print("[Request] Hook has request {}".format(request))
+            # print("[Request] Routing METHOD {} path {}".format(self.method, self.path))
+            # self.hook = routes.get((self.method, self.path))
+            # print("[Request] Hook has request {}".format(request))
             #
             # self.hook manipulation goes here
             # ...
             #
+            path = self.path.split("?", 1)[0]
+            print("[Request] Routing METHOD {} path {}".format(self.method, path))
+            self.hook = routes.get((self.method, path))
+            print("[Request] Hook has request {}".format(request))
 
         cookies = self.headers.get('cookie', '')
             #
@@ -157,7 +166,8 @@ class Request():
         #
         # TODO prepare the request authentication
         #
-	# self.auth = ...
+	# self.auth =     
+
         return
 
 

@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <title>ChatChit</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 700px;
+            margin: 40px auto;
+            padding: 20px;
+        }
+        #messages {
+            height: 350px;
+            overflow-y: auto;
+            border: 1px solid #ccc;
+            padding: 15px;
+            margin-bottom: 15px;
+        }
+        #chatForm {
+            display: flex;
+            gap: 10px;
+        }
+        #messageInput { flex: 1; padding: 10px; }
+        button { padding: 10px 20px; }
+    </style>
+</head>
+<body>
+    <h1>ChatChit</h1>
+    <p id="usernameDisplay"></p>
+
+    <div id="messages"></div>
+
+    <form id="chatForm">
+        <input id="messageInput"
+               placeholder="Nhập tin nhắn..."
+               required>
+        <button type="submit">Send</button>
+    </form>
+
+    <p id="status"></p>
+
+    <script src="chat.js"></script>
+</body>
+</html>

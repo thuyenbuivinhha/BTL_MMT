@@ -24,6 +24,7 @@ import datetime
 import os
 import mimetypes
 from .dictionary import CaseInsensitiveDict
+import json #Tâm: import load cho chat
 
 # Get the base directory of the project
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + "/"
@@ -171,9 +172,6 @@ class Response():
             base_dir = BASE_DIR + "static/images/"
             self.headers['Content-Type']='image/{}'.format(sub_type)
         elif main_type == 'application':
-            base_dir = BASE_DIR+"apps/"
-            self.headers['Content-Type']='application/{}'.format(sub_type)
-        elif main_type == 'application':
             if sub_type == 'javascript':
                 base_dir = BASE_DIR + "static/js/"
             else:
@@ -287,25 +285,33 @@ class Response():
         """
         print("[Response] Start build response with req {}".format(request))
 
-        path = request.path
-
+        # path = request.path
+        path = request.path.split("?", 1)[0]
         mime_type = self.get_mime_type(path)
         print("[Response] {} path {} mime_type {}".format(request.method, request.path, mime_type))
 
         base_dir = ""
 
         #If HTML, parse and serve embedded objects
-        if path.endswith('.html') or mime_type == 'text/html':
+        if envelop_content is not None:
+            self.headers['Content-Type'] = 'application/json'
+            body = json.dumps(envelop_content).encode("utf-8")
+            self._content = body
+            return self.build_response_header(request) + body
+        # Tâm: do truyền vào build_response envelop_content
+
+        elif path.endswith('.html') or mime_type == 'text/html':
             base_dir = self.prepare_content_type(mime_type = 'text/html')
         elif mime_type == 'text/css':
             base_dir = self.prepare_content_type(mime_type = 'text/css')
-        elif mime_type == 'application/json' or mime_type == 'application/octet-stream':
-            base_dir = self.prepare_content_type(mime_type = 'application/json')
-            envelop_content = ""
+        # elif mime_type == 'application/json' or mime_type == 'application/octet-stream':
+        #     base_dir = self.prepare_content_type(mime_type = 'json')
 
         #
         # TODO: add support objects
         #
+        elif path.endswith('.js'):
+            base_dir = self.prepare_content_type(mime_type = 'application/javascript')
         else:
             return self.build_notfound()
 
