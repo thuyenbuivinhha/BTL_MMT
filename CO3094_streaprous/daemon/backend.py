@@ -51,6 +51,8 @@ from .response import *
 from .httpadapter import HttpAdapter
 from .dictionary import CaseInsensitiveDict
 
+import json
+
 # Import streaprous raw connection
 from streaprous_socket.streaprous_raw_connection import (
     create_raw_socket,
@@ -245,7 +247,7 @@ def run_backend_standard(ip, port, routes):
     :param routes (dict): Dictionary of route handlers.
     """
     global mode_async
-    
+
     print("[Backend] run_backend_standard with routes={}".format(routes))
     
     # Process async stream for registering the service and terminate

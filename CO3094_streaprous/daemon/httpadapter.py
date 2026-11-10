@@ -129,11 +129,14 @@ class HttpAdapter:
         # Handle request hook
         response = b""
         try:
-            if req.hook:
+            if req.method is None:
+                response = b"HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+            elif req.hook:
                 #
                 # TODO: handle for App hook here
                 #
-                response = b""
+                result = req.hook(headers=req.headers, body=req.body)
+                response = resp.build_response(req, envelop_content=result)
             else:
                 # Build response
                 response = resp.build_response(req)
@@ -180,7 +183,8 @@ class HttpAdapter:
             #
             # TODO: handle for App hook here
             #
-            response = ""
+            result = req.hook(headers=req.headers, body=req.body)
+            response = resp.build_response(req, result)
         else:
             # Build response - returns bytes
             response = resp.build_response(req)
@@ -196,7 +200,7 @@ class HttpAdapter:
         # Wait longer to ensure response is transmitted, client processes it, and sends ACK
         import time
         # Tâm: có thể chỉnh nhanh hơn
-        time.sleep(5.0) 
+        # time.sleep(5.0) 
         
         # Close connection with FIN packet
         #
