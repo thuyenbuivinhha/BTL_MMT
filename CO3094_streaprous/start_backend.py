@@ -31,13 +31,7 @@ import subprocess
 from daemon import create_backend
 
 import json
-messages = []
-routes = {
-    ("POST", "/api/send"): lambda headers=None, body=None: (
-        messages.append(json.loads(body)), {"ok": True}
-    )[1],
-    ("GET", "/api/messages"): lambda headers=None, body=None: {"messages": list(messages)},
-}
+
 
 # Default port number used if none is specified via command-line arguments.
 PORT = 9000
@@ -187,6 +181,58 @@ def main(ip, port, interface=None):
     
     # Start the backend
     # create_backend(ip, port, {}, interface)
+    users = []
+    chats = {
+        "all": []
+    }
+
+    def handle_users(headers=None, body=None):
+        data = json.loads(body or "{}")
+        username = data.get("username")
+        if not username:
+            return {"ok": False, "error": "Missing username"}
+        if username not in users:
+            users.append(username)
+        return {"ok": True, "username": username}
+
+    def get_users(headers=None, body=None):
+        return {
+            "users": list(users)
+        }
+
+    def handle_messages(headers=None, body=None):
+        data = json.loads(body or "{}")
+
+        sender = data.get("sender")
+        to = data.get("to")
+        text = data.get("text")
+
+        if not sender or not to or not text:
+            return {"error": "Missing required fields"}
+        chat_id = "all" if to == "all" else tuple(sorted([sender, to]))
+        chats.setdefault(chat_id, []).append({
+            "sender": sender,
+            "text": text
+        })
+        return {"ok": True}
+
+    def get_messages(headers=None, body=None):
+        data = json.loads(body or "{}")
+        sender = data.get("sender")
+        to = data.get("to")
+        if not sender or not to:
+            return {"error": "Missing sender or recipient"}
+        chat_id = "all" if to == "all" else tuple(sorted([sender, to]))
+        return {"messages": list(chats.get(chat_id, []))}
+
+    routes = {
+        ("POST", "/api/users"): handle_users,
+        ("GET", "/api/users"): get_users,
+        ("POST", "/api/messages"): handle_messages,
+        ("GET", "/api/messages"): get_messages,
+
+    }
+    
     create_backend(ip, port, routes, interface)
 
     

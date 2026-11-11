@@ -22,12 +22,26 @@
             gap: 10px;
         }
         #messageInput { flex: 1; padding: 10px; }
+                #userList {
+            padding: 0;
+            list-style: none;
+        }
+        #userList li {
+            padding: 8px;
+            cursor: pointer;
+        }
+        #userList li.active {
+            background: #ddd;
+        }
         button { padding: 10px 20px; }
     </style>
 </head>
 <body>
     <h1>ChatChit</h1>
     <p id="usernameDisplay"></p>
+    <h3>Users</h3>
+    <ul id="userList"></ul>
+    <h3 id="chatTitle"># Chat chung</h3>
 
     <div id="messages"></div>
 

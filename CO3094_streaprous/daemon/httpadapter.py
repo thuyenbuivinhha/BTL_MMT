@@ -198,7 +198,7 @@ class HttpAdapter:
         run_conn_send(raw_socket, conn_info, response)
         
         # Wait longer to ensure response is transmitted, client processes it, and sends ACK
-        import time
+        # import time
         # Tâm: có thể chỉnh nhanh hơn
         # time.sleep(5.0) 
         

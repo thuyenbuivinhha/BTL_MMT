@@ -166,8 +166,8 @@ class Response():
                 base_dir = BASE_DIR + "static/html/"
             elif sub_type == 'css':
                 base_dir = BASE_DIR + "static/css/"
-            else:
-                handle_text_other(sub_type)
+            # else:
+            #     handle_text_other(sub_type)
         elif main_type == 'image':
             base_dir = BASE_DIR + "static/images/"
             self.headers['Content-Type']='image/{}'.format(sub_type)
@@ -298,7 +298,7 @@ class Response():
             body = json.dumps(envelop_content).encode("utf-8")
             self._content = body
             return self.build_response_header(request) + body
-        # Tâm: do truyền vào build_response envelop_content
+        # Tâm: do truyền vào build_response hook
 
         elif path.endswith('.html') or mime_type == 'text/html':
             base_dir = self.prepare_content_type(mime_type = 'text/html')
