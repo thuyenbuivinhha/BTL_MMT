@@ -1,2 +1,3 @@
 venv/
 daemon/__pycache__
+streaprous_socket/__pycache__
