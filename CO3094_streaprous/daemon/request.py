@@ -17,6 +17,8 @@ daemon.request
 This module provides a Request object to manage and persist 
 request settings (cookies, auth, proxies).
 """
+import json
+import urllib.parse
 from .dictionary import CaseInsensitiveDict
 
 class Request():
@@ -138,7 +140,18 @@ class Request():
         # TODO manage the webapp hook in this mounting point
         #
         
-        # if not routes == {}:
+        path = self.path
+        if self.path and "?" in self.path:
+            self.path, query_str = self.path.split("?", 1)
+            path = self.path
+            if not self.body or self.method == "GET":
+                query_params = urllib.parse.parse_qs(query_str)
+                body = {
+                    key: values[0]
+                    for key, values in query_params.items()
+                }
+                self.body = json.dumps(body)
+
         if routes:
             self.routes = routes
             # print("[Request] Routing METHOD {} path {}".format(self.method, self.path))
@@ -148,7 +161,6 @@ class Request():
             # self.hook manipulation goes here
             # ...
             #
-            path = self.path.split("?", 1)[0]
             print("[Request] Routing METHOD {} path {}".format(self.method, path))
             self.hook = routes.get((self.method, path))
             print("[Request] Hook has request {}".format(request))

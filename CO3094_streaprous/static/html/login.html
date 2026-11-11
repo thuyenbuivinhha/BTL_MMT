@@ -13,14 +13,7 @@
         <button id="loginBtn">Đăng nhập</button>
         <button class="back" onclick="window.location.href='index.html'">Trở lại</button>
 
-        <script>
-            document.getElementById("loginBtn").addEventListener("click", () => {
-                const username = document.getElementById("username").value.trim();
-
-                sessionStorage.setItem("username", username);
-                window.location.href = "chat.html";
-            });
-        </script>
+    <script src="login.js"></script>
     </body>
 
     
