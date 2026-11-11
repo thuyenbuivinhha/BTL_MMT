@@ -154,6 +154,14 @@ class Request():
 
         if routes:
             self.routes = routes
+            # print("[Request] Routing METHOD {} path {}".format(self.method, self.path))
+            # self.hook = routes.get((self.method, self.path))
+            # print("[Request] Hook has request {}".format(request))
+            #
+            # self.hook manipulation goes here
+            # ...
+            #
+            path = self.path.split("?", 1)[0]
             print("[Request] Routing METHOD {} path {}".format(self.method, path))
             self.hook = routes.get((self.method, path))
             print("[Request] Hook has request {}".format(request))
