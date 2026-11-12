@@ -62,9 +62,6 @@ class TCPReliability:
         self.get_waiting_data(ordered_data)
         return "in_order", ordered_data
 
-    def get_acknum(self):
-        return self.expected_seq
-
     def _update_timeout(self, ack_response_time):
             if self.estimated_rtt is None:
                 self.estimated_rtt = ack_response_time
