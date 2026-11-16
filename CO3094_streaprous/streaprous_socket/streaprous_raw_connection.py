@@ -30,6 +30,10 @@ try:
     import netifaces
 except ImportError:
     netifaces = None
+    
+from .tcp_reliability import TCPReliability
+from .tcp_flow_control import TCPFlowControl
+from .tcp_congestion_control import CongestionControl
 
 # Import streaprout packet dispatcher functions
 from .streaprous_packet_dispatcher import (
@@ -40,7 +44,6 @@ from .streaprous_packet_dispatcher import (
     _packet_dispatcher_lock,
     _SYN_KEY,
 )
-
 
 # Connection structure 
 # This structure holds connection and its state information
