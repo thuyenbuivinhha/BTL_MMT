@@ -26,17 +26,22 @@ class CongestionControl:
     def on_new_ack(self):
         with self.lock:
             if self.state == states[0]:
-                # Nhân
+                self.cwnd += self.mss
+                self.dupACKcount = 0
+                if self.cwnd >= self.ssthresh:
+                    self.state = states[1]
                 return 
  
             elif self.state == states[1]:
                 self.cwnd += self.mss * (self.mss / self.cwnd)
                 self.dupACKcount = 0
+                return
  
             elif self.state == states[2]:
                 self.cwnd = self.ssthresh                  
                 self.dupACKcount = 0
                 self.state = states[1]
+                return
 
     def on_duplicate_ack(self):
         with self.lock:
