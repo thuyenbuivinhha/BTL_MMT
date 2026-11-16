@@ -1,0 +1,132 @@
+import time
+
+class TCPReliability:
+    def __init__(self, window_size, first_timeout, max_timeout):
+        self.send_base = 0
+        self.next_seq = 0
+        self.expected_seq = 0
+        self.recv_error = {}
+        self.unacked = {}
+        self.dup_ack_count = 0
+        self.timer_start = None
+        self.max_timeout = max_timeout
+        self.estimated_rtt = None
+        self.dev_rtt = 0.0
+        self.window_size = window_size      
+        self.timeout = first_timeout      
+
+    def on_send(self, data):
+        if len(data) == 0:
+            raise ValueError("data rỗng: không thể được ACK")
+        if self.bytes_in_flight() + len(data) > self.window_size:
+            return None
+        seqnum = self.next_seq
+        now = time.time()
+        self.unacked[seqnum] = {
+            "data": data,
+            "send_time": now,
+            "retransmitted": False,
+        }
+        self.next_seq += len(data)
+        if self.timer_start is None:     
+            self.timer_start = now
+        return seqnum
+
+    def bytes_in_flight(self):
+        last_acked = self.send_base
+        last_sent = self.next_seq
+        return last_sent - last_acked
+
+    def get_waiting_data(self, ordered_data):
+        for seqnum in sorted(self.recv_error):
+            if seqnum > self.expected_seq:
+                break
+            data = self.recv_error.pop(seqnum)
+            if seqnum +len(data) <= self.expected_seq:
+                continue
+            data = data[self.expected_seq - seqnum:]
+            ordered_data.append(data)
+            self.expected_seq += len(data)
+
+    def on_receive(self, seqnum, data):
+        if seqnum + len(data) <= self.expected_seq:
+            return "duplicate", []
+        if seqnum > self.expected_seq:
+            if seqnum in self.recv_error and len(self.recv_error[seqnum]) >= len(data):
+                return "duplicate", []
+            self.recv_error[seqnum] = data
+            return "out_of_order", []
+        data = data[self.expected_seq - seqnum:]
+        self.expected_seq += len(data)
+        ordered_data = [data]
+        self.get_waiting_data(ordered_data)
+        return "in_order", ordered_data
+
+    def get_acknum(self):
+        return self.expected_seq
+
+    def _update_timeout(self, ack_response_time):
+            if self.estimated_rtt is None:
+                self.estimated_rtt = ack_response_time
+                self.dev_rtt = ack_response_time / 2
+            else:
+                self.estimated_rtt = 0.875 * self.estimated_rtt + 0.125 * ack_response_time
+                self.dev_rtt = 0.75 * self.dev_rtt + 0.25 * abs(ack_response_time - self.estimated_rtt)
+            self.timeout = min(self.estimated_rtt + 4 * self.dev_rtt, self.max_timeout)
+
+    def remove_ack_packets(self, acknum):
+        sample_rtt = None
+        is_oldest = True
+        for seqnum in sorted(self.unacked):
+            packet = self.unacked[seqnum]
+            if seqnum + len(packet["data"]) <= acknum:
+                if is_oldest and not packet["retransmitted"]:
+                    sample_rtt = time.time() - packet["send_time"]
+                is_oldest = False
+                del self.unacked[seqnum]
+        return sample_rtt
+
+    def on_ack(self, acknum):
+        if acknum > self.next_seq:
+            return "invalid_ack"
+        if acknum > self.send_base:
+            self.send_base = acknum
+            self.dup_ack_count = 0
+            sample_rtt = self.remove_ack_packets(acknum)
+            if sample_rtt is not None:
+                self._update_timeout(sample_rtt)
+            elif self.estimated_rtt is not None:
+                self.timeout = min(self.estimated_rtt + 4*self.dev_rtt, self.max_timeout)
+            if len(self.unacked) > 0:
+                self.timer_start = time.time()
+            else:
+                self.timer_start = None
+            return "valid_ack"
+        if acknum == self.send_base and len(self.unacked) > 0:
+            self.dup_ack_count += 1
+            if self.dup_ack_count == 3:
+                self.dup_ack_count = 0
+                return "triple_duplicate_ack => fast_retransmit"
+            return "duplicate_ack"
+        return "invalid_ack"
+
+    def check_timeouts(self):
+        if self.timer_start is None or not self.unacked:
+            return []
+        if time.time() - self.timer_start < self.timeout:
+            return []
+        return [min(self.unacked)]
+
+    def mark_retransmitted(self, seqnum=None):
+        if seqnum is None:
+            if not self.unacked:
+                return None
+            seqnum = min(self.unacked)
+        packet = self.unacked.get(seqnum)
+        if packet is None:
+            return None
+        now = time.time()
+        packet["retransmitted"] = True
+        packet["send_time"] = now
+        self.timer_start = now       
+        return seqnum, packet["data"]
