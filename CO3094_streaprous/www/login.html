@@ -1,8 +1,17 @@
-<html><body>
-<h1>Login</h1>
-<form method="POST" action="/login">
-  Username: <input name="username" type="text"><br>
-  Password: <input name="password" type="password"><br>
-  <input type="submit" value="Login">
-</form>
-</body></html>
+<!DOCTYPE html>
+<html>
+    <head>
+        <link rel="stylesheet" href="../css/style.css">
+        <meta charset="UTF-8">
+        <title>Đăng nhập</title>
+    </head>
+
+    <body>
+        <h1>ĐĂNG NHẬP</h1>
+        <input id="username" type="text" placeholder="Tên đăng nhập">
+        <input id="password" type="password" placeholder="Mật khẩu">
+        <button id="loginBtn" onclick="window.location.href='chat.html'">Đăng nhập</button>
+        <script src="/js/chat.js"></script>
+        <button class="back" onclick="window.location.href='index.html'">Trở lại</button>
+    </body>
+</html>

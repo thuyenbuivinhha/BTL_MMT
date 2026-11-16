@@ -123,17 +123,34 @@ class HttpAdapter:
 
         # Handle the request
         msg = conn.recv(1024).decode()
-        req.prepare(msg, routes)
-        print("[HttpAdapter] Invoke handle_client connection {}".format(addr))
+        try:
+            req.prepare(msg, routes)
+        except (ValueError, IndexError) as e:
+            print(f"[HttpAdapter] Invalid HTTP request: {e}")
 
+            response = (
+                "HTTP/1.1 400 Bad Request\r\n"
+                "Content-Length: 0\r\n"
+                "Connection: close\r\n"
+                "\r\n"
+            ).encode("utf-8")
+
+            conn.sendall(response)
+            conn.close()
+            return
+        print("[HttpAdapter] Invoke handle_client connection {}".format(addr))
         # Handle request hook
         response = b""
         try:
             if req.hook:
-                #
-                # TODO: handle for App hook here
-                #
-                response = b""
+                payload = req.hook(req.headers, req.body)
+                response = (
+                    "HTTP/1.1 200 OK\r\n"
+                    "Content-Type: application/json\r\n"
+                    f"Content-Length: {len(payload)}\r\n"
+                    "Connection: close\r\n"
+                    "\r\n"
+                ).encode("utf-8") + payload
             else:
                 # Build response
                 response = resp.build_response(req)
@@ -180,7 +197,7 @@ class HttpAdapter:
             #
             # TODO: handle for App hook here
             #
-            response = ""
+            payload = req.hook()
         else:
             # Build response - returns bytes
             response = resp.build_response(req)
