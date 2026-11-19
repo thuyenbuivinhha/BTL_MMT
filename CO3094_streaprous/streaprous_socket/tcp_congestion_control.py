@@ -46,15 +46,12 @@ class CongestionControl:
     def on_duplicate_ack(self):
         with self.lock:
             retransmit = False
-            if self.state == states[0]:
-                self.dupACKcount += 1
-            else:
-                self.dupACKcount += 1
-                if self.dupACKcount == 3:
-                    self.halveSsthreash()                  
-                    self.cwnd = self.ssthresh + 3 * self.mss 
-                    self.state = states[2]
-                    retransmit = True
+            self.dupACKcount += 1
+            if self.dupACKcount == 3:
+                self.halveSsthreash()                  
+                self.cwnd = self.ssthresh + 3 * self.mss 
+                self.state = states[2]
+                retransmit = True
             return retransmit
 
     def on_timeout(self):
