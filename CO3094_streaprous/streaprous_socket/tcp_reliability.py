@@ -1,19 +1,20 @@
 import time
+from tcp_congestion_control import CongestionControl
 
 class TCPReliability:
-    def __init__(self, window_size, first_timeout, max_timeout):
+    def __init__(self, first_timeout, max_timeout, congestion_control):
         self.send_base = 0
         self.next_seq = 0
         self.expected_seq = 0
         self.recv_error = {}
         self.unacked = {}
-        self.dup_ack_count = 0
         self.timer_start = None
         self.max_timeout = max_timeout
         self.estimated_rtt = None
         self.dev_rtt = 0.0
-        self.window_size = window_size      
         self.timeout = first_timeout      
+        self.congestionControl = congestion_control
+        self.window_size = congestion_control.window()      
 
     def on_send(self, data):
         if len(data) == 0:
@@ -85,33 +86,48 @@ class TCPReliability:
 
     def on_ack(self, acknum):
         if acknum > self.next_seq:
-            return "invalid_ack"
+            return "invalid_ack", None
+
         if acknum > self.send_base:
             self.send_base = acknum
-            self.dup_ack_count = 0
+            self.congestionControl.on_new_ack()
+            self.window_size = self.congestionControl.window()
+
             sample_rtt = self.remove_ack_packets(acknum)
-            if sample_rtt is not None:
+            if sample_rtt:
                 self._update_timeout(sample_rtt)
             elif self.estimated_rtt is not None:
                 self.timeout = min(self.estimated_rtt + 4*self.dev_rtt, self.max_timeout)
+            
             if len(self.unacked) > 0:
                 self.timer_start = time.time()
             else:
                 self.timer_start = None
-            return "valid_ack"
+            return "valid_ack", None
+
         if acknum == self.send_base and len(self.unacked) > 0:
-            self.dup_ack_count += 1
-            if self.dup_ack_count == 3:
-                self.dup_ack_count = 0
-                return "triple_duplicate_ack => fast_retransmit"
-            return "duplicate_ack"
-        return "invalid_ack"
+            self.congestionControl
+            flag = self.congestionControl.on_duplicate_ack()
+            self.window_size = self.congestionControl.window()
+            if flag:
+                seq, data = self.mark_retransmitted(min(self.unacked))
+                return "fast_retransmit", (seq, data)
+            return "duplicate_ack",None
+
+        return "invalid_ack", None
 
     def check_timeouts(self):
         if self.timer_start is None or not self.unacked:
             return []
-        if time.time() - self.timer_start < self.timeout:
+        
+        now = time.time()
+        if now - self.timer_start < self.timeout:
             return []
+        
+        self.congestionControl.on_timeout()
+        self.window_size = self.congestionControl.window()
+        self.timer_start = now
+
         return [min(self.unacked)]
 
     def mark_retransmitted(self, seqnum=None):
