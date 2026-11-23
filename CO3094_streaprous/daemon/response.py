@@ -304,14 +304,11 @@ class Response():
             base_dir = self.prepare_content_type(mime_type = 'text/html')
         elif mime_type == 'text/css':
             base_dir = self.prepare_content_type(mime_type = 'text/css')
-        # elif mime_type == 'application/json' or mime_type == 'application/octet-stream':
-        #     base_dir = self.prepare_content_type(mime_type = 'json')
-
-        #
-        # TODO: add support objects
-        #
-        elif path.endswith('.js'):
-            base_dir = self.prepare_content_type(mime_type = 'application/javascript')
+        elif mime_type == 'application/json' or mime_type == 'application/octet-stream':
+            base_dir = self.prepare_content_type(mime_type = 'application/json')
+        elif mime_type in ("text/javascript", "applications/javascript"):
+            base_dir = BASE_DIR + "static/"
+            self.headers['Content-Type'] = 'text/javascript'
         else:
             return self.build_notfound()
 

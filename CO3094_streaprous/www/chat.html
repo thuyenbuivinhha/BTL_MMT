@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -22,27 +23,28 @@
             gap: 10px;
         }
         #messageInput { flex: 1; padding: 10px; }
-                #userList {
-            padding: 0;
-            list-style: none;
-        }
-        #userList li {
-            padding: 8px;
-            cursor: pointer;
-        }
-        #userList li.active {
-            background: #ddd;
-        }
         button { padding: 10px 20px; }
     </style>
 </head>
 <body>
     <h1>ChatChit</h1>
     <p id="usernameDisplay"></p>
-    <h3>Users</h3>
-    <ul id="userList"></ul>
-    <h3 id="chatTitle"># Chat chung</h3>
+    <div>
+        <button type="button" id="groupBtn">Group Chat</button>
+        <button type="button" id="privateBtn">Private Chat</button>
+    </div>
 
+    <div id="privateOptions" style="display:none; margin:15px 0;">
+        <input
+            type="text"
+            id="receiverInput"
+            placeholder="Username người nhận"
+        >
+        <button type="button" id="openChatBtn">Open Chat</button>
+    </div>
+    <h3 id="chatTitle">Group Chat - general</h3>
+    <h3>Users</h3>
+    <div id="userList"></div>
     <div id="messages"></div>
 
     <form id="chatForm">
@@ -54,6 +56,6 @@
 
     <p id="status"></p>
 
-    <script src="chat.js"></script>
+    <script src="/js/chat.js"></script>
 </body>
 </html>
