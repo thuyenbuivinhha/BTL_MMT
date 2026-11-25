@@ -26,14 +26,8 @@ import threading
 import time
 import queue
 from collections import namedtuple
-try:
-    import netifaces
-except ImportError:
-    netifaces = None
-    
-from .tcp_reliability import TCPReliability
-from .tcp_flow_control import TCPFlowControl
-from .tcp_congestion_control import CongestionControl
+import netifaces
+from tcp_reliability import TCPReliability, get_reliability, remove_reliability
 
 # Import streaprout packet dispatcher functions
 from .streaprous_packet_dispatcher import (
@@ -44,6 +38,7 @@ from .streaprous_packet_dispatcher import (
     _packet_dispatcher_lock,
     _SYN_KEY,
 )
+
 
 # Connection structure 
 # This structure holds connection and its state information
@@ -70,7 +65,6 @@ connections_lock = threading.Lock()
 # including client_ip client_port
 handshake_lock = threading.Lock()
 handshake_in_progress = {}
-
 
 # Default raw port listener
 DEFAULT_LISTEN_IP = "0.0.0.0"
@@ -560,6 +554,9 @@ def accept(s: socket.socket, listen_ip: str, listen_port: int, interface_name: s
                                 last_activity=time.time()
                             )
                             session = connections[client_key]
+                            reliable = get_reliability(client_key)
+                            reliable.send_base = reliable.next_seq = pkt_ack
+                            reliable.expected_seq = pkt_seq
 
                         # Clear handshake in progress flag
                         with handshake_lock:
@@ -602,6 +599,9 @@ def accept(s: socket.socket, listen_ip: str, listen_port: int, interface_name: s
                         last_activity=time.time()
                     )
                     session = connections[client_key]
+                    reliable = get_reliability(client_key)
+                    reliable.send_base = reliable.next_seq = pkt_ack
+                    reliable.expected_seq = pkt_seq
 
                 # Clear handshake in progress flag
                 with handshake_lock:
@@ -643,6 +643,12 @@ def run_conn_recv(s: socket.socket, conn_info: conn_struct) -> bytes:
     packet_queue = get_packet_queue(client_key)
     
     print(f"[Streap_raw] run_conn_recv: Starting receive loop for {client_ip}:{client_port} (waiting for data...)")
+
+    # Get reliable
+    with connections_lock:
+        if client_key not in connections:
+            return b""
+        reliable = get_reliability(client_key)
     
     try:
         while True:
@@ -702,8 +708,9 @@ def run_conn_recv(s: socket.socket, conn_info: conn_struct) -> bytes:
                 with connections_lock:
                     if client_key in connections:
                         del connections[client_key]
-                # Clean up packet queue
+                # Clean up
                 remove_packet_queue(client_key)
+                remove_reliability(client_key)
                 return b""
 
             # Handle RST (connection reset)
@@ -714,6 +721,7 @@ def run_conn_recv(s: socket.socket, conn_info: conn_struct) -> bytes:
                         del connections[client_key]
                 # Clean up packet queue
                 remove_packet_queue(client_key)
+                remove_reliability(client_key)
                 return b""
 
             # Update last activity
@@ -734,8 +742,9 @@ def run_conn_recv(s: socket.socket, conn_info: conn_struct) -> bytes:
                     print(f"[Streap_raw] Received {len(app_payload)} bytes of data from {client_ip}:{client_port}")
                     print(f"[Streap_raw] Received payload: {app_payload[:100]}...")
                     
-                    # Send ACK for received data IMMEDIATELY (fast path)
-                    next_ack = pkt_seq + len(app_payload)
+                    # Get next_ack through reliable
+                    status, ordered_payload = reliable.on_receive(pkt_seq, app_payload)
+                    next_ack = reliable.expected_seq
                     
                     ack_packet = build_tcp_packet(session.server_ip, client_ip, listen_port, client_port,
                                                   seq=session.server_seq, ack_seq=next_ack, ack=1)
@@ -753,11 +762,14 @@ def run_conn_recv(s: socket.socket, conn_info: conn_struct) -> bytes:
                             )
                         
                     # Return the received payload
-                    return app_payload
+                    if status == "in_order" and ordered_payload:
+                        return ordered_payload
 
             # Handle pure ACK (no data)
             elif ack_flag and not syn_flag and not psh_flag and not has_data:
                 print(f"[Streap_raw] Received ACK from {client_ip}:{client_port} (Ack={pkt_ack})")
+                # Handle reliable for late duplicate
+                reliable.on_ack(pkt_ack)
                 with connections_lock:
                     if client_key in connections:
                         connections[client_key] = session._replace(
@@ -790,29 +802,78 @@ def run_conn_send(s: socket.socket, conn_info: conn_struct, payload: bytes) -> i
     client_key = (client_ip, client_port)
     listen_ip = conn_info.server_ip
     listen_port = conn_info.server_port
+    packet_queue = get_packet_queue(client_key)
     
     with connections_lock:
         if client_key not in connections:
             print(f"[Streap_raw] run_conn_send Connection not found for {client_ip}:{client_port}")
             return -1
         session = connections[client_key]
+        reliable = get_reliability(client_key)
     
     try:
-        bytes_sent = send_tcp_data_segment(
-            s, listen_ip, client_ip, listen_port, client_port,
-            seq=session.server_seq, ack_seq=session.client_seq, payload=payload
-        )
-        
-        print(f"[Streap_raw] run_conn_send Sent {bytes_sent} bytes to {client_ip}:{client_port}")
-        
-        # Update sequence numbers
-        with connections_lock:
-            if client_key in connections:
-                connections[client_key] = session._replace(
-                    server_seq=session.server_seq + bytes_sent,
-                    last_activity=time.time()
+        bytes_sent = 0
+        mss = reliable.congestionControl.mss
+        dataArr = [payload[i : i + mss] for i in range(0, len(payload), mss)]
+
+        sentIdx = 0
+        while True:
+            while sentIdx < len(dataArr):
+                data = dataArr[sentIdx]
+                seq = reliable.on_send(data)
+                if seq is None:
+                    break
+                sent = send_tcp_data_segment(
+                    s, listen_ip, client_ip, listen_port, client_port,
+                    seq=seq, ack_seq=session.client_seq, payload=data
                 )
-        
+                sentIdx += 1
+                bytes_sent += sent
+                print(f"[Streap_raw] run_conn_send Sent {sent} bytes to {client_ip}:{client_port}")
+
+            try:
+                packet, _ = packet_queue.get(timeout=1.0)
+                ihl = (packet[0] & 0x0F) * 4
+                tcp_packet = packet[ihl:]
+                
+                if len(tcp_packet) < 20:
+                    continue
+                
+                tcph = struct.unpack('!HHLLBBHHH', tcp_packet[:20])
+                src_port, dest_port, pkt_seq, pkt_ack, flags = (
+                    tcph[0],
+                    tcph[1],
+                    tcph[2],
+                    tcph[3],
+                    tcph[5],
+                )
+
+                if dest_port == listen_port and src_port == client_port:
+                    ack_flag = (flags & 0x10) >> 4
+                    rst_flag = (flags & 0x04) >> 2
+
+                    if rst_flag:
+                            return -1
+                    
+                    if ack_flag:
+                        status, retransmit = reliable.on_ack(pkt_ack)
+                        if status == "fast_retransmit":
+                            lost_seq, lost_data = retransmit
+                            send_tcp_data_segment(
+                                s, listen_ip, client_ip, listen_port, client_port,
+                                seq=lost_seq, ack_seq=reliable.expected_seq, payload=lost_data
+                            )
+            except queue.Empty: pass
+
+            # Update sequence numbers
+            with connections_lock:
+                if client_key in connections:
+                    connections[client_key] = session._replace(
+                        server_seq=session.server_seq + bytes_sent,
+                        last_activity=time.time()
+                    )
+
+            if len(reliable.unacked) == 0: break
         return bytes_sent
         
     except Exception as e:

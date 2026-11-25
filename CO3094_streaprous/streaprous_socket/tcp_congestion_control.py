@@ -5,7 +5,7 @@ states = ["slow start", "congestion avoidance", "fast recovery"]
 
 class CongestionControl:
     def __init__(self):
-        self.mss = 1400
+        self.mss = 1460
         self.cwnd = float(self.mss)
         self.ssthresh = float(64 * 1024) # 64KB
         self.dupACKcount = 0
@@ -16,12 +16,10 @@ class CongestionControl:
     def halveSsthreash(self):
         self.ssthresh = max(self.cwnd / 2.0, 2.0 * self.mss)
 
-    def window(self, rwnd=None):
+    def window(self):
         with self.lock:
-            w = int(self.cwnd)
-        if rwnd is not None:
-            w = min(w, int(rwnd))
-        return max(w, self.mss)
+            win = int(self.cwnd)
+            return max(win, self.mss)
 
     def on_new_ack(self):
         with self.lock:

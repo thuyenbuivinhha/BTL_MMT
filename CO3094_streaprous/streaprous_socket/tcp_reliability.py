@@ -1,18 +1,19 @@
 import time
-from tcp_congestion_control import CongestionControl
+from tcp_congestion_control import CongestionControl, get_congestion_control, remove_congestion_control
+import threading
 
 class TCPReliability:
-    def __init__(self, first_timeout, max_timeout, congestion_control):
+    def __init__(self, congestion_control: CongestionControl):
         self.send_base = 0
         self.next_seq = 0
         self.expected_seq = 0
         self.recv_error = {}
         self.unacked = {}
         self.timer_start = None
-        self.max_timeout = max_timeout
+        self.max_timeout = 8.0 
         self.estimated_rtt = None
         self.dev_rtt = 0.0
-        self.timeout = first_timeout      
+        self.timeout = 1.0 
         self.congestionControl = congestion_control
         self.window_size = congestion_control.window()      
 
@@ -51,17 +52,17 @@ class TCPReliability:
 
     def on_receive(self, seqnum, data):
         if seqnum + len(data) <= self.expected_seq:
-            return "duplicate", []
+            return "duplicate", b""
         if seqnum > self.expected_seq:
             if seqnum in self.recv_error and len(self.recv_error[seqnum]) >= len(data):
-                return "duplicate", []
+                return "duplicate", b""
             self.recv_error[seqnum] = data
-            return "out_of_order", []
+            return "out_of_order", b""
         data = data[self.expected_seq - seqnum:]
         self.expected_seq += len(data)
         ordered_data = [data]
         self.get_waiting_data(ordered_data)
-        return "in_order", ordered_data
+        return "in_order", b"".join(ordered_data)
 
     def _update_timeout(self, ack_response_time):
             if self.estimated_rtt is None:
@@ -106,7 +107,6 @@ class TCPReliability:
             return "valid_ack", None
 
         if acknum == self.send_base and len(self.unacked) > 0:
-            self.congestionControl
             flag = self.congestionControl.on_duplicate_ack()
             self.window_size = self.congestionControl.window()
             if flag:
@@ -143,3 +143,17 @@ class TCPReliability:
         packet["send_time"] = now
         self.timer_start = now       
         return seqnum, packet["data"]
+
+clients = {}
+clientLock = threading.Lock()
+
+def get_reliability(client_key):
+    with clientLock:
+        if client_key not in clients:
+            clients[client_key] = TCPReliability(get_congestion_control(client_key))
+        return clients[client_key]
+
+def remove_reliability(client_key):
+    with clientLock:
+        remove_congestion_control(client_key)
+        return clients.pop(client_key, None)
