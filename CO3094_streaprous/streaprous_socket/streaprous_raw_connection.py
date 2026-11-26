@@ -743,7 +743,7 @@ def run_conn_recv(s: socket.socket, conn_info: conn_struct) -> bytes:
                     print(f"[Streap_raw] Received payload: {app_payload[:100]}...")
                     
                     # Get next_ack through reliable
-                    status, ordered_payload = reliable.on_receive(pkt_seq, app_payload)
+                    status, payload = reliable.on_receive(pkt_seq, app_payload)
                     next_ack = reliable.expected_seq
                     
                     ack_packet = build_tcp_packet(session.server_ip, client_ip, listen_port, client_port,
@@ -762,8 +762,8 @@ def run_conn_recv(s: socket.socket, conn_info: conn_struct) -> bytes:
                             )
                         
                     # Return the received payload
-                    if status == "in_order" and ordered_payload:
-                        return ordered_payload
+                    if status == "in_order":
+                        return payload
 
             # Handle pure ACK (no data)
             elif ack_flag and not syn_flag and not psh_flag and not has_data:
@@ -818,6 +818,7 @@ def run_conn_send(s: socket.socket, conn_info: conn_struct, payload: bytes) -> i
 
         sentIdx = 0
         while True:
+            # Send
             while sentIdx < len(dataArr):
                 data = dataArr[sentIdx]
                 seq = reliable.on_send(data)
@@ -831,8 +832,9 @@ def run_conn_send(s: socket.socket, conn_info: conn_struct, payload: bytes) -> i
                 bytes_sent += sent
                 print(f"[Streap_raw] run_conn_send Sent {sent} bytes to {client_ip}:{client_port}")
 
+            # Check response
             try:
-                packet, _ = packet_queue.get(timeout=1.0)
+                packet, _ = packet_queue.get(timeout=0.02)
                 ihl = (packet[0] & 0x0F) * 4
                 tcp_packet = packet[ihl:]
                 
@@ -853,7 +855,7 @@ def run_conn_send(s: socket.socket, conn_info: conn_struct, payload: bytes) -> i
                     rst_flag = (flags & 0x04) >> 2
 
                     if rst_flag:
-                            return -1
+                        return -1
                     
                     if ack_flag:
                         status, retransmit = reliable.on_ack(pkt_ack)
@@ -861,9 +863,18 @@ def run_conn_send(s: socket.socket, conn_info: conn_struct, payload: bytes) -> i
                             lost_seq, lost_data = retransmit
                             send_tcp_data_segment(
                                 s, listen_ip, client_ip, listen_port, client_port,
-                                seq=lost_seq, ack_seq=reliable.expected_seq, payload=lost_data
+                                seq=lost_seq, ack_seq=session.client_seq, payload=lost_data
                             )
             except queue.Empty: pass
+
+            # Check timeout
+            retransmit = reliable.check_timeouts()
+            if retransmit is not None:
+                lost_seq, lost_data = retransmit
+                send_tcp_data_segment(
+                    s, listen_ip, client_ip, listen_port, client_port,
+                    seq=lost_seq, ack_seq=session.client_seq, payload=lost_data
+                )
 
             # Update sequence numbers
             with connections_lock:
@@ -873,7 +884,7 @@ def run_conn_send(s: socket.socket, conn_info: conn_struct, payload: bytes) -> i
                         last_activity=time.time()
                     )
 
-            if len(reliable.unacked) == 0: break
+            if sentIdx >= len(dataArr) and len(reliable.unacked) == 0: break
         return bytes_sent
         
     except Exception as e:

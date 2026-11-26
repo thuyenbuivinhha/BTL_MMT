@@ -118,17 +118,19 @@ class TCPReliability:
 
     def check_timeouts(self):
         if self.timer_start is None or not self.unacked:
-            return []
+            return None
         
         now = time.time()
         if now - self.timer_start < self.timeout:
-            return []
+            return None
         
         self.congestionControl.on_timeout()
         self.window_size = self.congestionControl.window()
         self.timer_start = now
 
-        return [min(self.unacked)]
+        seq, data = self.mark_retransmitted(min(self.unacked))
+
+        return (seq, data)
 
     def mark_retransmitted(self, seqnum=None):
         if seqnum is None:
