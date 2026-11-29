@@ -747,16 +747,16 @@ def run_conn_recv(s: socket.socket, conn_info: conn_struct) -> bytes:
                     # Get next_ack through reliable
                     status = reliable.on_receive(pkt_seq, app_payload)
                     next_ack = reliable.expected_seq
+
+                    ack_packet = build_tcp_packet(session.server_ip, client_ip, listen_port, client_port,
+                            seq=session.server_seq, ack_seq=next_ack, ack=1)
+                    ip_header = build_ip_header(session.server_ip, client_ip, socket.IPPROTO_TCP, len(ack_packet))
+                    s.sendto(ip_header + ack_packet, (client_ip, 0))
+                    print(f"[Streap_raw] Sent ACK for data (Ack={next_ack})")
                     
                     if status == "in_order":
                         buffered_size = reliable.flowControl.get_buffered_data_size()
                         read_data = reliable.flowControl.read_received(buffered_size)
-
-                        ack_packet = build_tcp_packet(session.server_ip, client_ip, listen_port, client_port,
-                                                    seq=session.server_seq, ack_seq=next_ack, ack=1)
-                        ip_header = build_ip_header(session.server_ip, client_ip, socket.IPPROTO_TCP, len(ack_packet))
-                        s.sendto(ip_header + ack_packet, (client_ip, 0))
-                        print(f"[Streap_raw] Sent ACK for data (Ack={next_ack})")
                         
                         # Update sequence numbers AFTER ACK sent
                         with connections_lock:

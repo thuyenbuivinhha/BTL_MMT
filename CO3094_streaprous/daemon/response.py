@@ -163,7 +163,7 @@ class Response():
             if sub_type == 'plain':
                 base_dir = BASE_DIR+"static/"
             elif sub_type == 'html':
-                base_dir = BASE_DIR + "static/html/"
+                base_dir = BASE_DIR + "www/"
             elif sub_type == 'css':
                 base_dir = BASE_DIR + "static/css/"
             # else:
@@ -295,9 +295,8 @@ class Response():
         #If HTML, parse and serve embedded objects
         if envelop_content is not None:
             self.headers['Content-Type'] = 'application/json'
-            body = json.dumps(envelop_content).encode("utf-8")
-            self._content = body
-            return self.build_response_header(request) + body
+            self._content = envelop_content
+            return self.build_response_header(request) + self._content
         # Tâm: do truyền vào build_response hook
 
         elif path.endswith('.html') or mime_type == 'text/html':
@@ -306,7 +305,7 @@ class Response():
             base_dir = self.prepare_content_type(mime_type = 'text/css')
         elif mime_type == 'application/json' or mime_type == 'application/octet-stream':
             base_dir = self.prepare_content_type(mime_type = 'application/json')
-        elif mime_type in ("text/javascript", "applications/javascript"):
+        elif path.endswith('.js') or mime_type in ("text/javascript", "applications/javascript"):
             base_dir = BASE_DIR + "static/"
             self.headers['Content-Type'] = 'text/javascript'
         else:

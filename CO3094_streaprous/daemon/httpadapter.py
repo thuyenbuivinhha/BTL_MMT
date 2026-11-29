@@ -197,7 +197,8 @@ class HttpAdapter:
             #
             # TODO: handle for App hook here
             #
-            payload = req.hook()
+            envelop = req.hook(req.headers, req.body)
+            response = resp.build_response(req, envelop_content=envelop)
         else:
             # Build response - returns bytes
             response = resp.build_response(req)
