@@ -98,7 +98,8 @@ if (chatForm) {
                 const newMessages = JSON.stringify(data.messages || []);
                 if (newMessages === lastMessages) {
                     status.textContent = "";
-                    return;}
+                    return;
+                }
                 lastMessages = newMessages;
                 const atBottom =
                     messagesContainer.scrollHeight -
@@ -136,16 +137,16 @@ if (chatForm) {
                 return;
             }
             const payload = currentType === "group" ? {
-                    type: "group",
-                    room: "general",
-                    sender: username,
-                    text: text
-                }: {
-                    type: "private",
-                    sender: username,
-                    receiver: currentPeer,
-                    text: text
-                };
+                type: "group",
+                room: "general",
+                sender: username,
+                text: text
+            } : {
+                type: "private",
+                sender: username,
+                receiver: currentPeer,
+                text: text
+            };
             try {
                 const response = await fetch("/api/send", {
                     method: "POST",
@@ -213,8 +214,8 @@ if (chatForm) {
         registerUser().catch(console.error);
         loadUsers().catch(console.error);
 
-        setInterval(loadMessages, 1000);
+        setInterval(loadMessages, 3000);
         setInterval(() => registerUser().catch(console.error), 10000);
-        setInterval(() => loadUsers().catch(console.error), 3000);
+        setInterval(() => loadUsers().catch(console.error), 5000);
     }
 }

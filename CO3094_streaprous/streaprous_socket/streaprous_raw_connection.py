@@ -821,7 +821,8 @@ def run_conn_send(s: socket.socket, conn_info: conn_struct, payload: bytes) -> i
         dataArr = [payload[i : i + mss] for i in range(0, len(payload), mss)]
 
         sentIdx = 0
-        while True:
+        deadline = time.time() + 5.0
+        while time.time() < deadline:
             # Send
             while sentIdx < len(dataArr):
                 data = dataArr[sentIdx]
@@ -920,6 +921,7 @@ def close_connection(s: socket.socket, conn_info: conn_struct):
     
     # Clean up packet queue
     remove_packet_queue(client_key)
+    remove_reliability(client_key)
 
 
 def close_all_connections():
