@@ -27,7 +27,7 @@ import time
 import queue
 from collections import namedtuple
 import netifaces
-from tcp_reliability import TCPReliability, get_reliability, remove_reliability
+from .tcp_reliability import TCPReliability, get_reliability, remove_reliability
 
 # Import streaprout packet dispatcher functions
 from .streaprous_packet_dispatcher import (
@@ -667,13 +667,15 @@ def run_conn_recv(s: socket.socket, conn_info: conn_struct) -> bytes:
 
             # Unpack the received TCP header
             tcph = struct.unpack('!HHLLBBHHH', tcp_packet[:20])
-            src_port, dest_port, pkt_seq, pkt_ack, flags = (
+            src_port, dest_port, pkt_seq, pkt_ack, flags, peer_rwnd = (
                 tcph[0],
                 tcph[1],
                 tcph[2],
                 tcph[3],
                 tcph[5],
+                tcph[6]
             )
+            reliable.flowControl.peer_rwnd = peer_rwnd
 
             # Bypass non-listen port
             if dest_port != listen_port:
@@ -743,27 +745,29 @@ def run_conn_recv(s: socket.socket, conn_info: conn_struct) -> bytes:
                     print(f"[Streap_raw] Received payload: {app_payload[:100]}...")
                     
                     # Get next_ack through reliable
-                    status, payload = reliable.on_receive(pkt_seq, app_payload)
+                    status = reliable.on_receive(pkt_seq, app_payload)
                     next_ack = reliable.expected_seq
                     
-                    ack_packet = build_tcp_packet(session.server_ip, client_ip, listen_port, client_port,
-                                                  seq=session.server_seq, ack_seq=next_ack, ack=1)
-                    ip_header = build_ip_header(session.server_ip, client_ip, socket.IPPROTO_TCP, len(ack_packet))
-                    s.sendto(ip_header + ack_packet, (client_ip, 0))
-                    print(f"[Streap_raw] Sent ACK for data (Ack={next_ack})")
-                    
-                    # Update sequence numbers AFTER ACK sent
-                    with connections_lock:
-                        if client_key in connections:
-                            connections[client_key] = session._replace(
-                                server_seq=session.server_seq,
-                                client_seq=next_ack,
-                                last_activity=time.time()
-                            )
-                        
-                    # Return the received payload
                     if status == "in_order":
-                        return payload
+                        buffered_size = reliable.flowControl.get_buffered_data_size()
+                        read_data = reliable.flowControl.read_received(buffered_size)
+
+                        ack_packet = build_tcp_packet(session.server_ip, client_ip, listen_port, client_port,
+                                                    seq=session.server_seq, ack_seq=next_ack, ack=1)
+                        ip_header = build_ip_header(session.server_ip, client_ip, socket.IPPROTO_TCP, len(ack_packet))
+                        s.sendto(ip_header + ack_packet, (client_ip, 0))
+                        print(f"[Streap_raw] Sent ACK for data (Ack={next_ack})")
+                        
+                        # Update sequence numbers AFTER ACK sent
+                        with connections_lock:
+                            if client_key in connections:
+                                connections[client_key] = session._replace(
+                                    server_seq=session.server_seq,
+                                    client_seq=next_ack,
+                                    last_activity=time.time()
+                                )
+                            
+                        return read_data
 
             # Handle pure ACK (no data)
             elif ack_flag and not syn_flag and not psh_flag and not has_data:
@@ -837,18 +841,20 @@ def run_conn_send(s: socket.socket, conn_info: conn_struct, payload: bytes) -> i
                 packet, _ = packet_queue.get(timeout=0.02)
                 ihl = (packet[0] & 0x0F) * 4
                 tcp_packet = packet[ihl:]
-                
+
                 if len(tcp_packet) < 20:
                     continue
                 
                 tcph = struct.unpack('!HHLLBBHHH', tcp_packet[:20])
-                src_port, dest_port, pkt_seq, pkt_ack, flags = (
+                src_port, dest_port, pkt_seq, pkt_ack, flags, peer_rwnd= (
                     tcph[0],
                     tcph[1],
                     tcph[2],
                     tcph[3],
                     tcph[5],
+                    tcph[6]
                 )
+                reliable.flowControl.peer_rwnd = peer_rwnd
 
                 if dest_port == listen_port and src_port == client_port:
                     ack_flag = (flags & 0x10) >> 4
@@ -865,6 +871,7 @@ def run_conn_send(s: socket.socket, conn_info: conn_struct, payload: bytes) -> i
                                 s, listen_ip, client_ip, listen_port, client_port,
                                 seq=lost_seq, ack_seq=session.client_seq, payload=lost_data
                             )
+
             except queue.Empty: pass
 
             # Check timeout

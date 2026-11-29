@@ -1,24 +1,17 @@
+import threading
+
 class TCPFlowControl:
-    def __init__(self, rcv_buffer_size=4096):
+    def __init__(self, rcv_buffer_size=5840):
         self.rcv_buffer_size = rcv_buffer_size
         self.buffer = bytearray()
         self.last_byte_rcvd = 0
         self.last_byte_read = 0
         self.peer_rwnd = rcv_buffer_size
 
-    def update_peer_rwnd(self, rwnd: int):
-        self.peer_rwnd = rwnd
-
-    def get_peer_rwnd(self) -> int:
-        return self.peer_rwnd
-
     def recv_available(self) -> int:
         buffered_data = self.last_byte_rcvd - self.last_byte_read
         free_space = self.rcv_buffer_size - buffered_data
         return max(0, free_space)
-
-    def advertised_rwnd(self) -> int:
-        return self.recv_available()
 
     def buffer_received(self, data: bytes) -> bool:
         data_len = len(data)
@@ -40,3 +33,17 @@ class TCPFlowControl:
 
     def get_buffered_data_size(self) -> int:
         return self.last_byte_rcvd - self.last_byte_read
+
+clients = {}
+clientLock = threading.Lock()
+
+def get_flow_control(client_key):
+    with clientLock:
+        if client_key not in clients:
+            clients[client_key] = TCPFlowControl()
+        return clients[client_key]
+ 
+ 
+def remove_flow_control(client_key):
+    with clientLock:
+        return clients.pop(client_key, None)

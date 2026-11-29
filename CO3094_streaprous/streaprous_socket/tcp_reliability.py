@@ -1,9 +1,10 @@
 import time
-from tcp_congestion_control import CongestionControl, get_congestion_control, remove_congestion_control
+from .tcp_congestion_control import CongestionControl, get_congestion_control, remove_congestion_control
+from .tcp_flow_control import TCPFlowControl, get_flow_control, remove_flow_control 
 import threading
 
 class TCPReliability:
-    def __init__(self, congestion_control: CongestionControl):
+    def __init__(self, congestionControl: CongestionControl, flowControl: TCPFlowControl):
         self.send_base = 0
         self.next_seq = 0
         self.expected_seq = 0
@@ -14,13 +15,16 @@ class TCPReliability:
         self.estimated_rtt = None
         self.dev_rtt = 0.0
         self.timeout = 1.0 
-        self.congestionControl = congestion_control
-        self.window_size = congestion_control.window()      
+        self.congestionControl = congestionControl
+        self.window_size = congestionControl.window()    
+        self.flowControl = flowControl  
 
     def on_send(self, data):
         if len(data) == 0:
             raise ValueError("data rỗng: không thể được ACK")
         if self.bytes_in_flight() + len(data) > self.window_size:
+            return None
+        if not self.flowControl.can_send(self.bytes_in_flight(), len(data)):
             return None
         seqnum = self.next_seq
         now = time.time()
@@ -52,17 +56,27 @@ class TCPReliability:
 
     def on_receive(self, seqnum, data):
         if seqnum + len(data) <= self.expected_seq:
-            return "duplicate", b""
+            return "duplicate"
         if seqnum > self.expected_seq:
             if seqnum in self.recv_error and len(self.recv_error[seqnum]) >= len(data):
-                return "duplicate", b""
+                return "duplicate"
             self.recv_error[seqnum] = data
-            return "out_of_order", b""
+            return "out_of_order"
+
+        prev_expected = self.expected_seq
+        prev_recv_error = self.recv_error.copy()
+        
         data = data[self.expected_seq - seqnum:]
         self.expected_seq += len(data)
         ordered_data = [data]
         self.get_waiting_data(ordered_data)
-        return "in_order", b"".join(ordered_data)
+
+        ordered_data = b"".join(ordered_data)
+        if not self.flowControl.buffer_received(ordered_data):
+            self.expected_seq = prev_expected
+            self.recv_error = prev_recv_error
+            return "buffer_full"
+        return "in_order"
 
     def _update_timeout(self, ack_response_time):
             if self.estimated_rtt is None:
@@ -93,7 +107,7 @@ class TCPReliability:
             self.send_base = acknum
             self.congestionControl.on_new_ack()
             self.window_size = self.congestionControl.window()
-
+            
             sample_rtt = self.remove_ack_packets(acknum)
             if sample_rtt:
                 self._update_timeout(sample_rtt)
@@ -152,10 +166,11 @@ clientLock = threading.Lock()
 def get_reliability(client_key):
     with clientLock:
         if client_key not in clients:
-            clients[client_key] = TCPReliability(get_congestion_control(client_key))
+            clients[client_key] = TCPReliability(get_congestion_control(client_key), get_flow_control(client_key))
         return clients[client_key]
 
 def remove_reliability(client_key):
     with clientLock:
         remove_congestion_control(client_key)
+        remove_flow_control(client_key)
         return clients.pop(client_key, None)
