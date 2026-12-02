@@ -111,7 +111,10 @@ class Request():
 
         # Prepare the request line from the request header
         print("[Request] prepare request missg {}".format(request))
-        self.method, self.path, self.version = self.extract_request_line(request)
+        result = self.extract_request_line(request)
+        if result is None or len(result) != 3:
+            raise ValueError("Invalid HTTP request line")
+        self.method, self.path, self.version = result
         print("[Request] {} path {} version {}".format(self.method, self.path, self.version))
 
         #
