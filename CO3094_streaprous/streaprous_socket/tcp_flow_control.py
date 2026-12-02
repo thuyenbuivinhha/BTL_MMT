@@ -1,7 +1,7 @@
 import threading
 
 class TCPFlowControl:
-    def __init__(self, rcv_buffer_size=8192):
+    def __init__(self, rcv_buffer_size=16384):
         self.rcv_buffer_size = rcv_buffer_size
         self.buffer = bytearray()
         self.last_byte_rcvd = 0

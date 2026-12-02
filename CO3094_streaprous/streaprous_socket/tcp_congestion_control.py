@@ -1,5 +1,4 @@
 import threading
-import time
 
 states = ["slow start", "congestion avoidance", "fast recovery"]
 
@@ -11,7 +10,6 @@ class CongestionControl:
         self.dupACKcount = 0
         self.state = states[0]
         self.lock = threading.Lock()
-        self.start_time = time.time()
 
     def halveSsthreash(self):
         self.ssthresh = max(self.cwnd / 2.0, 2.0 * self.mss)
